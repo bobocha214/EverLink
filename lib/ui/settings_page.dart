@@ -118,20 +118,6 @@ class _SettingsPageState extends State<SettingsPage> {
                               value: o.$2, label: Text(o.$1)))
                           .toList(),
                     ),
-                    const SizedBox(height: 18),
-                    const Text('玻璃质感',
-                        style: TextStyle(fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 10),
-                    SegmentedButton<int>(
-                      selected: {settings.glassStrength},
-                      onSelectionChanged: (s) {
-                        if (s.isNotEmpty) settings.setGlassStrength(s.first);
-                      },
-                      segments: AppTheme.glassOptions
-                          .map((o) => ButtonSegment(
-                              value: o.$2, label: Text(o.$1)))
-                          .toList(),
-                    ),
                   ],
                 ),
               ),
@@ -219,16 +205,6 @@ class _SettingsPageState extends State<SettingsPage> {
                     ],
                   ],
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const _SectionTitle('导航'),
-            Card(
-              child: SwitchListTile(
-                title: const Text('菜单栏悬浮'),
-                subtitle: const Text('以毛玻璃胶囊样式呈现底部导航（仅图标）'),
-                value: settings.navFloating,
-                onChanged: (v) => settings.setNavFloating(v),
               ),
             ),
             const SizedBox(height: 16),

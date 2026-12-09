@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:everlink/services/settings_service.dart';
 import 'package:everlink/ui/about_page.dart';
 import 'package:everlink/ui/data_storage_page.dart';
 import 'package:everlink/ui/protocol_config_page.dart';
@@ -9,7 +8,6 @@ import 'package:everlink/ui/settings_page.dart';
 import 'package:everlink/ui/update_page.dart';
 import 'package:everlink/utils/app_constants.dart';
 import 'package:everlink/utils/app_routes.dart';
-import 'package:everlink/utils/app_theme.dart';
 
 /// “我的”页面：六大板块菜单，点击进入对应配置页。
 class ProfilePage extends StatelessWidget {
@@ -80,9 +78,7 @@ class ProfilePage extends StatelessWidget {
           left: 16,
           right: 16,
           top: 16,
-          bottom: 16 + (SettingsService.instance.navFloating
-            ? AppTheme.floatingNavClearance
-            : 0),
+          bottom: 16,
         ),
         children: [
           _buildHeader(context),

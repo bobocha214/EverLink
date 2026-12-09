@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:everlink/services/settings_service.dart';
 import 'package:everlink/ui/base_tool_page.dart';
 import 'package:everlink/ui/widgets/responsive_grid.dart';
 import 'package:everlink/ui/clipboard_manager_page.dart';
@@ -9,7 +8,6 @@ import 'package:everlink/ui/network_debug_page.dart';
 import 'package:everlink/ui/server_sim_page.dart';
 import 'package:everlink/ui/widgets/tool_list_card.dart';
 import 'package:everlink/utils/app_routes.dart';
-import 'package:everlink/utils/app_theme.dart';
 
 /// 工具聚合页：承载快传、网络诊断等独立工具入口。
 class ToolsPage extends StatelessWidget {
@@ -24,9 +22,7 @@ class ToolsPage extends StatelessWidget {
           left: 16,
           right: 16,
           top: 16,
-          bottom: 16 + (SettingsService.instance.navFloating
-            ? AppTheme.floatingNavClearance
-            : 0),
+          bottom: 16,
         ),
         child: ResponsiveGrid(
           children: [

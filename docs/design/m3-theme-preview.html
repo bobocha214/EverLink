@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>EverLink · Material Design 3 主题落地预览</title>
+<style>
+:root{
+  --font: -apple-system, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, "JetBrains Mono", monospace;
+}
+/* ===== LIGHT TOKENS（由 app_theme.dart 实际派生值换算） ===== */
+[data-theme="light"]{
+  --primary:#0F766E;      --on-primary:#FFFFFF;
+  --primary-container:#D2F4EE; --on-primary-container:#004F47;
+  --secondary:#2D5855;    --secondary-container:#DCEAE7; --on-secondary-container:#12100F;
+  --tertiary-container:#D8DBEE;
+  --page:#EBF0EF;
+  --surface:#FCFCFC;
+  --c-low:#F7F9F9;
+  --c:#F0F4F4;
+  --c-high:#E8EEED;
+  --c-highest:#DEE6E6;
+  --on-surface:#161D1D;
+  --on-surface-variant:#4B6361;
+  --outline:#AEC2C0;
+  --outline-variant:#D2DDDC;
+  --inverse-surface:#24302F; --on-inverse:#F0F4F2;
+  --sheet:#FFFFFF;
+  --shadow: 0 1px 2px rgba(16,32,30,.06), 0 8px 24px rgba(16,32,30,.06);
+  --frame-bg:#DFE7E6;
+  --stage-bg:#E4EAE9;
+  --label:#5A6664;
+}
+/* ===== DARK TOKENS ===== */
+[data-theme="dark"]{
+  --primary:#4DDCC8;      --on-primary:#00302A;
+  --primary-container:#0C3B36; --on-primary-container:#9DEEE2;
+  --secondary:#7CADA6;    --secondary-container:#01463E; --on-secondary-container:#FFFFFF;
+  --tertiary-container:#141633;
+  --page:#0A0D0C;
+  --surface:#151919;
+  --c-low:#181D1D;
+  --c:#1C2222;
+  --c-high:#222928;
+  --c-highest:#27302F;
+  --on-surface:#E3E8E7;
+  --on-surface-variant:#A0B1AF;
+  --outline:#657B78;
+  --outline-variant:#43514F;
+  --inverse-surface:#E3E8E7; --on-inverse:#222928;
+  --sheet:#222928;
+  --shadow: none;
+  --frame-bg:#151919;
+  --stage-bg:#101312;
+  --label:#8A9694;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--stage-bg);
+  color:var(--on-surface);
+  font-family:var(--font);
+  -webkit-font-smoothing:antialiased;
+  padding:32px 28px 56px;
+  transition:background .2s;
+}
+.wrap{max-width:1120px;margin:0 auto}
+
+/* 顶部 */
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:26px}
+h1{font-size:22px;font-weight:600;letter-spacing:-.2px;margin:0 0 6px}
+.sub{font-size:13px;line-height:1.6;color:var(--label);max-width:620px}
+.toggle{
+  flex:none;display:flex;gap:2px;padding:3px;border-radius:999px;
+  background:var(--c);border:1px solid var(--outline-variant);
+}
+.toggle button{
+  border:0;background:transparent;color:var(--on-surface-variant);
+  font:600 12px/1 var(--font);padding:8px 16px;border-radius:999px;cursor:pointer;
+}
+.toggle button[aria-pressed="true"]{background:var(--secondary-container);color:var(--on-secondary-container)}
+
+/* 分节标题 */
+.sec{display:flex;align-items:center;gap:10px;margin:34px 0 14px}
+.sec .n{font:600 11px/1 var(--mono);color:var(--primary);letter-spacing:.06em}
+.sec h2{font-size:14px;font-weight:600;margin:0}
+.sec .rule{flex:1;height:1px;background:var(--outline-variant)}
+
+/* 双帧 */
+.frames{display:grid;grid-template-columns:repeat(2,1fr);gap:22px}
+@media (max-width:900px){
+  .frames{grid-template-columns:1fr}
+  body{padding:20px 14px 40px}
+}
+.frame{
+  border-radius:26px;padding:14px;background:var(--frame-bg);
+  border:1px solid var(--outline-variant);
+}
+.frame .cap{
+  display:flex;justify-content:space-between;align-items:baseline;
+  font-size:11px;color:var(--label);padding:2px 6px 10px;letter-spacing:.02em;
+}
+.frame .cap b{color:var(--on-surface);font-weight:600;font-size:12px}
+
+.phone{
+  border-radius:18px;overflow:hidden;
+  background:var(--page);color:var(--on-surface);
+  border:1px solid var(--outline-variant);
+}
+
+/* 顶栏 */
+.appbar{
+  display:flex;align-items:center;gap:12px;
+  padding:14px 16px 12px;background:var(--page);
+}
+.appbar .back{
+  width:32px;height:32px;border-radius:999px;display:grid;place-items:center;
+  color:var(--on-surface-variant);font-size:15px;
+}
+.appbar h3{margin:0;font-size:17px;font-weight:600;letter-spacing:-.2px;flex:1}
+.appbar .act{color:var(--on-surface-variant);font-size:15px}
+
+.body{padding:8px 12px 0;display:flex;flex-direction:column;gap:10px}
+
+/* 卡片：M3 filled card —— 无描边、无投影 */
+.card{
+  background:var(--surface);border-radius:16px;padding:14px;
+}
+.card-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.card-h .t{font-size:13px;font-weight:600}
+.card-h .m{font:400 11px/1 var(--mono);color:var(--on-surface-variant)}
+
+/* 输入：M3 filled 井底 */
+.grid2{display:grid;grid-template-columns:1.4fr .8fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.field{
+  background:var(--c-highest);border-radius:12px;
+  border:1px solid var(--outline-variant);
+  padding:7px 11px 8px;
+}
+.field .k{font-size:10px;color:var(--on-surface-variant);margin-bottom:2px}
+.field .v{font:400 13px/1.35 var(--mono);color:var(--on-surface)}
+.field.focus{background:var(--surface);border:2px solid var(--primary);padding:6px 10px 7px}
+.field.focus .k{color:var(--primary)}
+
+/* 按钮：M3 pill */
+.row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{
+  border:0;border-radius:999px;padding:11px 20px;
+  font:600 13px/1 var(--font);cursor:pointer;
+}
+.btn.filled{background:var(--primary);color:var(--on-primary)}
+.btn.tonal{background:var(--secondary-container);color:var(--on-secondary-container)}
+.btn.outlined{background:transparent;color:var(--primary);border:1px solid var(--outline)}
+.btn.text{background:transparent;color:var(--primary);padding:11px 12px}
+.btn.mono{font-family:var(--mono);font-weight:600;letter-spacing:.02em}
+
+/* 分段控件 */
+.seg{display:flex;gap:6px;margin-top:2px}
+.seg .s{
+  flex:1;text-align:center;padding:9px 6px;border-radius:999px;
+  border:1px solid var(--outline);font-size:12px;font-weight:600;
+  color:var(--on-surface-variant);
+}
+.seg .s.on{background:var(--secondary-container);color:var(--on-secondary-container);border-color:transparent}
+
+/* 点位行 */
+.pt{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--outline-variant)}
+.pt:last-child{border-bottom:0}
+.pt .ic{color:var(--primary);font-size:14px;width:18px;text-align:center}
+.pt .a{flex:1}
+.pt .a .ad{font:500 13px/1.3 var(--mono);color:var(--on-surface)}
+.pt .a .ty{font-size:10px;color:var(--on-surface-variant);margin-top:2px}
+.pt .val{font:400 17px/1 var(--mono);min-width:70px;text-align:right;font-variant-numeric:tabular-nums}
+.pt .ed{width:30px;height:30px;border-radius:999px;display:grid;place-items:center;color:var(--on-surface-variant);font-size:14px}
+
+/* 日志块 */
+.log{
+  background:var(--c-highest);border-radius:12px;padding:10px 11px;
+  font:400 10.5px/1.75 var(--mono);color:var(--on-surface-variant);
+  max-height:108px;overflow:hidden;
+}
+.log .tx{color:var(--primary)}
+.log .rx{color:var(--on-surface)}
+.log .ts{color:var(--outline)}
+
+/* 底部导航：M3 NavigationBar 标准停靠样式（整宽、图标 + 文字标签） */
+.navbar{
+  display:flex;align-items:flex-start;gap:0;
+  padding:10px 6px 14px;background:var(--c);
+  margin-top:2px;
+}
+.navbar .nb{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;
+  color:var(--on-surface-variant);font-size:11px;font-weight:500;
+}
+.navbar .nb .ind{
+  width:58px;height:30px;border-radius:999px;
+  display:grid;place-items:center;font-size:14px;
+}
+.navbar .nb.on .ind{background:var(--secondary-container);color:var(--on-secondary-container)}
+.navbar .nb.on{color:var(--on-surface);font-weight:600}
+
+/* 令牌表 */
+.tokens{display:grid;grid-template-columns:repeat(auto-fill,minmax(184px,1fr));gap:10px}
+.tk{background:var(--surface);border-radius:12px;padding:11px 12px}
+.tk .sw{height:34px;border-radius:8px;border:1px solid var(--outline-variant);margin-bottom:8px}
+.tk .nm{font-size:11.5px;font-weight:600}
+.tk .hx{font:400 11px/1.5 var(--mono);color:var(--on-surface-variant)}
+.tk .rt{font:400 10.5px/1.5 var(--mono);color:var(--outline)}
+
+/* 映射表 */
+table{width:100%;border-collapse:collapse;background:var(--surface);border-radius:14px;overflow:hidden}
+th,td{text-align:left;padding:11px 14px;font-size:12.5px;border-bottom:1px solid var(--outline-variant)}
+th{font-weight:600;font-size:11.5px;color:var(--on-surface-variant);background:var(--c)}
+tr:last-child td{border-bottom:0}
+td code{font:400 11.5px/1.4 var(--mono);color:var(--primary)}
+.note{
+  margin-top:16px;padding:12px 14px;border-radius:12px;
+  background:var(--c);font-size:12px;line-height:1.7;color:var(--on-surface-variant);
+}
+.note b{color:var(--on-surface)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <div>
+      <h1>Material Design 3 · 主题落地预览</h1>
+      <div class="sub">
+        按 M3（Material You）语义重写后的实际观感。层级靠<b>色调面</b>表达：卡片无描边、
+        无投影，页面底色低一档，输入框下沉成井，弹层升到最高一级容器。
+      </div>
+    </div>
+    <div class="toggle" role="group">
+      <button id="bLight" aria-pressed="true">浅色</button>
+      <button id="bDark" aria-pressed="false">深色</button>
+    </div>
+  </div>
+
+  <div class="sec"><span class="n">01</span><h2>页面实景（Modbus 调试页 · 同一套令牌）</h2><span class="rule"></span></div>
+  <div class="frames">
+    <div class="frame">
+      <div class="cap"><b>浅色 · surface 阶梯</b><span>page #EBF0EF / card #FCFCFC</span></div>
+      <div class="phone" data-scheme="light" style="--page:#EBF0EF;--surface:#FCFCFC;--c-low:#F7F9F9;--c:#F0F4F4;--c-high:#E8EEED;--c-highest:#DEE6E6;--on-surface:#161D1D;--on-surface-variant:#4B6361;--outline:#AEC2C0;--outline-variant:#D2DDDC;--primary:#0F766E;--on-primary:#FFFFFF;--secondary-container:#DCEAE7;--on-secondary-container:#12100F;--sheet:#FFFFFF;--shadow:0 1px 2px rgba(16,32,30,.06),0 8px 24px rgba(16,32,30,.06)">
+        <div class="appbar"><div class="back">←</div><h3>Modbus 调试</h3><div class="act">⋯</div></div>
+        <div class="body">
+          <div class="card">
+            <div class="card-h"><span class="t">连接参数</span><span class="m">TCP · 从站 1</span></div>
+            <div class="grid2" style="margin-bottom:8px">
+              <div class="field focus"><div class="k">IP 地址</div><div class="v">192.168.1.10</div></div>
+              <div class="field"><div class="k">端口</div><div class="v">502</div></div>
+            </div>
+            <div class="grid3">
+              <div class="field"><div class="k">从站</div><div class="v">1</div></div>
+              <div class="field"><div class="k">起始地址</div><div class="v">0</div></div>
+              <div class="field"><div class="k">数量</div><div class="v">10</div></div>
+            </div>
+            <div class="row">
+              <button class="btn filled">连接</button>
+              <button class="btn tonal">读取</button>
+              <button class="btn outlined">写入</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><span class="t">功能码</span><span class="m">FC 03</span></div>
+            <div class="seg">
+              <div class="s on">保持寄存器</div>
+              <div class="s">输入寄存器</div>
+              <div class="s">线圈</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><span class="t">点位</span><span class="m">4 个值</span></div>
+            <div class="pt"><span class="ic">◔</span><div class="a"><div class="ad">40001</div><div class="ty">UInt16</div></div><div class="val">1234</div><span class="ed">✎</span></div>
+            <div class="pt"><span class="ic">◔</span><div class="a"><div class="ad">40002</div><div class="ty">UInt16</div></div><div class="val">88</div><span class="ed">✎</span></div>
+            <div class="pt"><span class="ic">◔</span><div class="a"><div class="ad">40003</div><div class="ty">Float32</div></div><div class="val">24.50</div><span class="ed">✎</span></div>
+            <div class="pt"><span class="ic">◔</span><div class="a"><div class="ad">40005</div><div class="ty">Int32</div></div><div class="val">-1024</div><span class="ed">✎</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><span class="t">收发日志</span><span class="m">HEX</span></div>
+            <div class="log">
+              <div><span class="ts">00:12:04 </span><span class="tx">Tx</span> 00 01 00 00 00 06 01 03 00 00 00 0A</div>
+              <div><span class="ts">00:12:04 </span><span class="rx">Rx</span> 00 01 00 00 00 17 01 03 14 04 D2 00 58</div>
+              <div><span class="ts">00:12:05 </span><span class="tx">Tx</span> 00 01 00 00 00 06 01 03 00 00 00 0A</div>
+            </div>
+          </div>
+        </div>
+        <div class="navbar">
+          <div class="nb on"><span class="ind">◈</span><span>设备</span></div>
+          <div class="nb"><span class="ind">◇</span><span>历史</span></div>
+          <div class="nb"><span class="ind">◆</span><span>工具</span></div>
+          <div class="nb"><span class="ind">○</span><span>我的</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="frame">
+      <div class="cap"><b>深色 · 容器越高越亮</b><span>page #0A0D0C / card #151919</span></div>
+      <div class="phone" data-scheme="dark" style="--page:#0A0D0C;--surface:#151919;--c-low:#181D1D;--c:#1C2222;--c-high:#222928;--c-highest:#27302F;--on-surface:#E3E8E7;--on-surface-variant:#A0B1AF;--outline:#657B78;--outline-variant:#43514F;--primary:#4DDCC8;--on-primary:#00302A;--secondary-container:#01463E;--on-secondary-container:#FFFFFF;--sheet:#222928;--shadow:none">
+        <div class="appbar"><div class="back">←</div><h3>Modbus 调试</h3><div class="act">⋯</div></div>
+        <div class="body">
+          <div class="card">
+            <div class="card-h"><span class="t">连接参数</span><span class="m">TCP · 从站 1</span></div>
+            <div class="grid2" style="margin-bottom:8px">
+              <div class="field focus"><div class="k">IP 地址</div><div class="v">192.168.1.10</div></div>
+              <div class="field"><div class="k">端口</div><div class="v">502</div></div>
+            </div>
+            <div class="grid3">
+              <div class="field"><div class="k">从站</div><div class="v">1</div></div>
+              <div class="field"><div class="k">起始地址</div><div class="v">0</div></div>
+              <div class="field"><div class="k">数量</div><div class="v">10</div></div>
+            </div>
+            <div class="row">
+              <button class="btn filled">连接</button>
+              <button class="btn tonal">读取</button>
+              <button class="btn outlined">写入</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><span class="t">功能码</span><span class="m">FC 03</span></div>
+            <div class="seg">
+              <div class="s on">保持寄存器</div>
+              <div class="s">输入寄存器</div>
+              <div class="s">线圈</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><span class="t">点位</span><span class="m">4 个值</span></div>
+            <div class="pt"><span class="ic">◔</span><div class="a"><div class="ad">40001</div><div class="ty">UInt16</div></div><div class="val">1234</div><span class="ed">✎</span></div>
+            <div class="pt"><span class="ic">◔</span><div class="a"><div class="ad">40002</div><div class="ty">UInt16</div></div><div class="val">88</div><span class="ed">✎</span></div>
+            <div class="pt"><span class="ic">◔</span><div class="a"><div class="ad">40003</div><div class="ty">Float32</div></div><div class="val">24.50</div><span class="ed">✎</span></div>
+            <div class="pt"><span class="ic">◔</span><div class="a"><div class="ad">40005</div><div class="ty">Int32</div></div><div class="val">-1024</div><span class="ed">✎</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><span class="t">收发日志</span><span class="m">HEX</span></div>
+            <div class="log">
+              <div><span class="ts">00:12:04 </span><span class="tx">Tx</span> 00 01 00 00 00 06 01 03 00 00 00 0A</div>
+              <div><span class="ts">00:12:04 </span><span class="rx">Rx</span> 00 01 00 00 00 17 01 03 14 04 D2 00 58</div>
+              <div><span class="ts">00:12:05 </span><span class="tx">Tx</span> 00 01 00 00 00 06 01 03 00 00 00 0A</div>
+            </div>
+          </div>
+        </div>
+        <div class="navbar">
+          <div class="nb on"><span class="ind">◈</span><span>设备</span></div>
+          <div class="nb"><span class="ind">◇</span><span>历史</span></div>
+          <div class="nb"><span class="ind">◆</span><span>工具</span></div>
+          <div class="nb"><span class="ind">○</span><span>我的</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec"><span class="n">02</span><h2>色彩角色（浅色，青绿 accent）</h2><span class="rule"></span></div>
+  <div class="tokens">
+    <div class="tk"><div class="sw" style="background:#EBF0EF"></div><div class="nm">page（页面底）</div><div class="hx">#EBF0EF</div><div class="rt">card/page 1.12 : 1</div></div>
+    <div class="tk"><div class="sw" style="background:#FCFCFC"></div><div class="nm">surface（卡片）</div><div class="hx">#FCFCFC</div><div class="rt">onSurface 16.8 : 1</div></div>
+    <div class="tk"><div class="sw" style="background:#F0F4F4"></div><div class="nm">container（导航/表头）</div><div class="hx">#F0F4F4</div><div class="rt">—</div></div>
+    <div class="tk"><div class="sw" style="background:#DEE6E6"></div><div class="nm">highest（输入井底）</div><div class="hx">#DEE6E6</div><div class="rt">vs card 1.18 : 1</div></div>
+    <div class="tk"><div class="sw" style="background:#0F766E"></div><div class="nm">primary</div><div class="hx">#0F766E</div><div class="rt">白字 5.6 : 1</div></div>
+    <div class="tk"><div class="sw" style="background:#D2F4EE"></div><div class="nm">primaryContainer</div><div class="hx">#D2F4EE</div><div class="rt">on 8.1 : 1</div></div>
+    <div class="tk"><div class="sw" style="background:#DCEAE7"></div><div class="nm">secondaryContainer</div><div class="hx">#DCEAE7</div><div class="rt">选中态统一用它</div></div>
+    <div class="tk"><div class="sw" style="background:#4B6361"></div><div class="nm">onSurfaceVariant</div><div class="hx">#4B6361</div><div class="rt">vs card 6.6 : 1</div></div>
+    <div class="tk"><div class="sw" style="background:#AEC2C0"></div><div class="nm">outline</div><div class="hx">#AEC2C0</div><div class="rt">描边/分隔</div></div>
+    <div class="tk"><div class="sw" style="background:#D2DDDC"></div><div class="nm">outlineVariant</div><div class="hx">#D2DDDC</div><div class="rt">分隔线</div></div>
+  </div>
+
+  <div class="sec"><span class="n">03</span><h2>落到 app_theme.dart 的位置</h2><span class="rule"></span></div>
+  <table>
+    <thead><tr><th style="width:190px">M3 角色</th><th>Flutter 落点</th><th style="width:220px">变化</th></tr></thead>
+    <tbody>
+      <tr><td>surface / 卡片</td><td><code>cardTheme</code> 填充色，无 side</td><td>去掉 1px 描边</td></tr>
+      <tr><td>surfaceContainerHighest</td><td><code>inputDecorationTheme.fillColor</code></td><td>白底描边 → 井底填充</td></tr>
+      <tr><td>secondaryContainer</td><td>NavigationBar 指示器 / SegmentedButton / Chip</td><td>选中态统一</td></tr>
+      <tr><td>StadiumBorder</td><td>Filled / Elevated / Outlined / Text 按钮</td><td>12dp 圆角 → 胶囊</td></tr>
+      <tr><td>28dp 圆角</td><td><code>dialogTheme</code> / <code>bottomSheetTheme</code></td><td>20 / 24 → 28</td></tr>
+      <tr><td>inverseSurface</td><td>SnackBar / Tooltip</td><td>反色反馈层</td></tr>
+      <tr><td>NavigationBar（80dp）</td><td><code>Scaffold.bottomNavigationBar</code></td><td>悬浮胶囊 dock → 贴底停靠 + 文字标签</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <b>为什么卡片不再描边：</b>M3 用「面」的明度差表达层级，描边与投影属于旧表达。
+    页面底 <code>#EBF0EF</code> 与卡片 <code>#FCFCFC</code> 差 1.12:1，靠 16dp 圆角区分边界；
+    若在实机上觉得边界太弱，再把页面底压到 <code>#E4EAE9</code>（差 1.20:1）即可，
+    只改 <code>pageOf()</code> 一个数字，不动布局。
+  </div>
+</div>
+
+<script>
+  (function(){
+    var root = document.documentElement;
+    function apply(t){
+      root.setAttribute('data-theme', t);
+      document.getElementById('bLight').setAttribute('aria-pressed', String(t==='light'));
+      document.getElementById('bDark').setAttribute('aria-pressed', String(t==='dark'));
+    }
+    document.getElementById('bLight').onclick = function(){ apply('light'); };
+    document.getElementById('bDark').onclick = function(){ apply('dark'); };
+  })();
+</script>
+</body>
+</html>

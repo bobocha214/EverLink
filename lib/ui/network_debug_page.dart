@@ -5,13 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:everlink/services/network_info_service.dart';
-import 'package:everlink/services/settings_service.dart';
 import 'package:everlink/ui/ping_page.dart';
 import 'package:everlink/ui/widgets/responsive_grid.dart';
 import 'package:everlink/ui/widgets/tool_list_card.dart';
 import 'package:everlink/utils/app_routes.dart';
 import 'package:everlink/utils/ip_calc.dart';
-import 'package:everlink/utils/app_theme.dart';
 
 /// 通用网络调试客户端工具页。
 ///
@@ -36,9 +34,7 @@ class NetworkDebugPage extends StatelessWidget {
           left: 16,
           right: 16,
           top: 16,
-          bottom: 16 + (SettingsService.instance.navFloating
-            ? AppTheme.floatingNavClearance
-            : 0),
+          bottom: 16,
         ),
         child: ResponsiveGrid(
           children: [

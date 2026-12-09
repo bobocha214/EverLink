@@ -8,13 +8,11 @@ import 'package:everlink/ui/history_page.dart';
 import 'package:everlink/ui/profile_page.dart';
 import 'package:everlink/ui/tools_page.dart';
 import 'package:everlink/ui/update_dialog.dart';
-import 'package:everlink/ui/widgets/glass.dart';
-import 'package:everlink/utils/app_theme.dart';
 
 /// 底部导航项（设备 / 历史 / 工具 / 我的）。
 ///
-/// [label] 不再作为常驻文字显示，只用于长按提示（Tooltip）与无障碍语义，
-/// 让底栏保持纯图标的简洁观感。
+/// 采用 M3 标准做法：图标 + 文字标签常驻显示，选中态由
+/// [ColorScheme.secondaryContainer] 胶囊指示器表达。
 class _NavItem {
   const _NavItem(this.outline, this.filled, this.label);
 
@@ -30,17 +28,17 @@ const List<_NavItem> _navItems = [
   _NavItem(Icons.person_outline, Icons.person, '我的'),
 ];
 
-/// 供普通（非悬浮）底栏使用的原生目标列表：隐藏文字标签，靠
-/// 「outlined → filled 图标 + 胶囊 indicator」区分选中态。
+/// 原生 [NavigationDestination] 列表。
+///
+/// 不在此处指定图标颜色：颜色由 [NavigationBarThemeData] 按
+/// selected / unselected 状态统一给出（选中 onSecondaryContainer、
+/// 未选中 onSurfaceVariant），避免与主题令牌打架。
 List<NavigationDestination> _navDestinations(BuildContext context) {
-  final scheme = Theme.of(context).colorScheme;
-  final primary = scheme.primary;
-  final unselected = scheme.onSurfaceVariant.withValues(alpha: 0.72);
   return [
     for (final item in _navItems)
       NavigationDestination(
-        icon: Icon(item.outline, color: unselected),
-        selectedIcon: Icon(item.filled, color: primary),
+        icon: Icon(item.outline),
+        selectedIcon: Icon(item.filled),
         label: item.label,
       ),
   ];
@@ -48,9 +46,9 @@ List<NavigationDestination> _navDestinations(BuildContext context) {
 
 /// 应用主框架：底部导航栏承载"设备 / 历史 / 工具 / 我的"四个页面。
 ///
-/// 菜单栏样式由 [SettingsService.navFloating] 控制：
-/// - 开启：毛玻璃浮动栏（[GlassContainer] 包裹 [NavigationBar] + extendBody）；
-/// - 关闭：原生内嵌 [NavigationBar]。
+/// 底栏按 Material Design 3 的标准做法**贴底停靠**（[Scaffold.bottomNavigationBar]），
+/// 不再使用悬浮玻璃胶囊：一是 MD3 的 [NavigationBar] 规范就是整宽停靠，
+/// 二是停靠后 Scaffold 会自动为页面预留高度，各页无需再手动加底边距。
 class MainScaffold extends StatefulWidget {
   const MainScaffold({super.key});
 
@@ -125,275 +123,12 @@ class _MainScaffoldState extends State<MainScaffold> {
 
   @override
   Widget build(BuildContext context) {
-    final settings = SettingsService.instance;
-    final floating = settings.navFloating;
     return Scaffold(
-      // 悬浮 dock 用 Stack 叠在页面之上、贴住屏幕底部居中，
-      // 不依赖 bottomNavigationBar + extendBody 的固有排版（自定义 widget 在该
-      // 布局下不可靠，页面内容不满屏时会被推到屏幕中间）。
-      body: Stack(
-        // 不裁剪，保留玻璃容器的外发光阴影。
-        clipBehavior: Clip.none,
-        children: [
-          _pages[_index],
-          if (floating)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _FloatingDock(
-                index: _index,
-                onChanged: (i) => setState(() => _index = i),
-              ),
-            ),
-        ],
-      ),
-      // 非悬浮模式走原生 NavigationBar（同样隐藏文字），稳定贴底。
-      bottomNavigationBar: floating
-          ? null
-          : _NavBar(
-              index: _index,
-              onChanged: (i) => setState(() => _index = i),
-              floating: false,
-            ),
-    );
-  }
-}
-
-/// 底部导航栏：悬浮时渲染为无文字的毛玻璃胶囊 dock，关闭时为原生
-/// [NavigationBar]（同样隐藏文字标签，仅压低高度）。
-class _NavBar extends StatelessWidget {
-  const _NavBar({
-    required this.index,
-    required this.onChanged,
-    required this.floating,
-  });
-  final int index;
-  final ValueChanged<int> onChanged;
-  final bool floating;
-
-  @override
-  Widget build(BuildContext context) {
-    if (floating) {
-      return _FloatingDock(index: index, onChanged: onChanged);
-    }
-
-    final scheme = Theme.of(context).colorScheme;
-    return NavigationBar(
-      height: 62,
-      backgroundColor: scheme.surface,
-      indicatorColor: scheme.primary.withValues(alpha: 0.16),
-      indicatorShape: const StadiumBorder(),
-      selectedIndex: index,
-      onDestinationSelected: onChanged,
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-      destinations: _navDestinations(context),
-    );
-  }
-}
-
-/// 无文字的毛玻璃胶囊 dock。
-///
-/// 选中态由一颗在轨道上平滑滑动的胶囊高亮表达（[AnimatedPositioned]），
-/// 图标同时做 outlined → filled 切换与轻微放大，整体只用圆角几何，
-/// 不出现任何直角与文字；文案通过长按 Tooltip 兜底。
-///
-/// 宽度按内容自适应（不写死），因此在任意屏宽下都不会横向溢出；
-/// 底部安全区用 [MediaQuery.viewPaddingOf] 兜底，避免 dock 压在系统
-/// 手势条 / 底部指示条上。
-class _FloatingDock extends StatelessWidget {
-  const _FloatingDock({required this.index, required this.onChanged});
-
-  final int index;
-  final ValueChanged<int> onChanged;
-
-  static const double _inset = 10; // 玻璃外框内边距
-  static const double _item = 60; // 单个图标按钮边长
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final settings = SettingsService.instance;
-    final barHeight = _item + _inset * 2;
-
-    // 边缘到边缘模式下系统手势条只体现在 viewPadding 中（padding 为 0），
-    // 故用 viewPadding 兜底底部安全区；无手势条的设备留 12 呼吸空间。
-    final viewBottom = MediaQuery.viewPaddingOf(context).bottom;
-    final bottomInset = viewBottom > 0 ? viewBottom : 12.0;
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomInset),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 380),
-          child: GlassContainer(
-            // 不传 width：玻璃容器按子组件（图标轨道）内容宽度自适应，
-            // 从根本上避免固定宽度导致的横向溢出。
-            height: barHeight,
-            borderRadius: barHeight / 2, // 完整胶囊
-            blur: AppTheme.glassBlur(settings.glassStrength),
-            // 提高不透明度，使 dock 作为独立浮层从页面背景中清晰分离。
-            surfaceAlpha: 0.85,
-            child: _DockTrack(
-              index: index,
-              scheme: scheme,
-              onChanged: onChanged,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// dock 内部的图标轨道 + 滑动高亮。
-///
-/// [Row]（非定位子节点）决定整条轨道的固有宽度，[AnimatedPositioned]
-/// 的高亮相对该宽度滑动；这样轨道宽度 = 内容宽度，外层玻璃容器得以
-/// 自适应而不溢出。
-class _DockTrack extends StatelessWidget {
-  const _DockTrack({
-    required this.index,
-    required this.scheme,
-    required this.onChanged,
-  });
-
-  final int index;
-  final ColorScheme scheme;
-  final ValueChanged<int> onChanged;
-
-  static const double _inset = 10;
-  static const double _item = 60;
-  static const double _gap = 6;
-  static const double _icon = 26;
-
-  @override
-  Widget build(BuildContext context) {
-    final count = _navItems.length;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        // 滑动胶囊高亮（定位子节点，不影响轨道固有宽度）
-        AnimatedPositioned(
-          duration: const Duration(milliseconds: 320),
-          curve: Curves.easeOutCubic,
-          left: _inset + index * (_item + _gap),
-          top: _inset,
-          width: _item,
-          height: _item,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(_item / 2),
-              border: Border.all(
-                color: scheme.primary.withValues(alpha: 0.35),
-                width: 1.5,
-              ),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  scheme.primary.withValues(alpha: 0.45),
-                  scheme.primary.withValues(alpha: 0.26),
-                ],
-              ),
-              // 让选中高亮浮于轨道之上，与底色形成明确层次。
-              boxShadow: [
-                BoxShadow(
-                  color: scheme.primary.withValues(alpha: 0.35),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-          ),
-        ),
-        // 图标轨道（非定位子节点 → 决定 Stack 固有宽度）
-        Padding(
-          padding: const EdgeInsets.all(_inset),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < count; i++) ...[
-                if (i > 0) const SizedBox(width: _gap),
-                _DockButton(
-                  item: _navItems[i],
-                  selected: i == index,
-                  size: _item,
-                  iconSize: _icon,
-                  onTap: () => onChanged(i),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// dock 内单个图标按钮：圆形水波纹 + 选中放大 + outlined/filled 切换。
-class _DockButton extends StatelessWidget {
-  const _DockButton({
-    required this.item,
-    required this.selected,
-    required this.size,
-    required this.iconSize,
-    required this.onTap,
-  });
-
-  final _NavItem item;
-  final bool selected;
-  final double size;
-  final double iconSize;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = selected
-        ? scheme.primary
-        : scheme.onSurfaceVariant.withValues(alpha: 0.5);
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: item.label,
-      child: Tooltip(
-        message: item.label,
-        child: Material(
-          color: Colors.transparent,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            splashColor: scheme.primary.withValues(alpha: 0.18),
-            highlightColor: scheme.primary.withValues(alpha: 0.08),
-            child: SizedBox(
-              width: size,
-              height: size,
-              child: Center(
-                child: AnimatedScale(
-                  scale: selected ? 1.14 : 1,
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOutCubic,
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) =>
-                        FadeTransition(opacity: animation, child: child),
-                    child: Icon(
-                      selected ? item.filled : item.outline,
-                      key: ValueKey<bool>(selected),
-                      size: iconSize,
-                      color: color,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+      body: _pages[_index],
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (i) => setState(() => _index = i),
+        destinations: _navDestinations(context),
       ),
     );
   }

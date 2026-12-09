@@ -32,8 +32,6 @@ class SettingsService extends ChangeNotifier {
   int _accentIndex = 0;
   /// 圆角风格：0=紧凑 / 1=标准 / 2=宽松。
   int _cornerStyle = 1;
-  /// 玻璃质感强度：0=关 / 1=轻 / 2=中 / 3=强。
-  int _glassStrength = 2;
 
   // —— 背景 ——
   /// 是否启用自定义背景（使用本地图片）。
@@ -44,10 +42,6 @@ class SettingsService extends ChangeNotifier {
   double _backgroundBlur = 4.0;
   /// 背景暗化强度（0~0.75，保证前景内容可读）。
   double _backgroundDim = 0.35;
-
-  // —— 导航 ——
-  /// 底部菜单栏是否悬浮（毛玻璃浮动样式）。
-  bool _navFloating = true;
 
   bool get initialized => _initialized;
 
@@ -77,14 +71,11 @@ class SettingsService extends ChangeNotifier {
     // 外观
     _accentIndex = _prefs.getInt('accent_index') ?? 0;
     _cornerStyle = _prefs.getInt('corner_style') ?? 1;
-    _glassStrength = _prefs.getInt('glass_strength') ?? 2;
     // 背景
     _backgroundEnabled = _prefs.getBool('background_enabled') ?? false;
     _backgroundImagePath = _prefs.getString('background_image_path');
     _backgroundBlur = _prefs.getDouble('background_blur') ?? 4.0;
     _backgroundDim = _prefs.getDouble('background_dim') ?? 0.35;
-    // 导航
-    _navFloating = _prefs.getBool('nav_floating') ?? true;
 
     _initialized = true;
     notifyListeners();
@@ -162,15 +153,6 @@ class SettingsService extends ChangeNotifier {
     notifyListeners();
   }
 
-  int get glassStrength => _glassStrength;
-
-  Future<void> setGlassStrength(int v) async {
-    if (_glassStrength == v) return;
-    _glassStrength = v;
-    await _prefs.setInt('glass_strength', v);
-    notifyListeners();
-  }
-
   // —— 背景 ——
   bool get backgroundEnabled => _backgroundEnabled;
 
@@ -211,16 +193,6 @@ class SettingsService extends ChangeNotifier {
     if (_backgroundDim == v) return;
     _backgroundDim = v;
     await _prefs.setDouble('background_dim', v);
-    notifyListeners();
-  }
-
-  // —— 导航 ——
-  bool get navFloating => _navFloating;
-
-  Future<void> setNavFloating(bool v) async {
-    if (_navFloating == v) return;
-    _navFloating = v;
-    await _prefs.setBool('nav_floating', v);
     notifyListeners();
   }
 

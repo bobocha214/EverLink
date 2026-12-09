@@ -18,11 +18,10 @@ class AppBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = SettingsService.instance;
-    final brightness = Theme.of(context).brightness;
     final scheme = Theme.of(context).colorScheme;
 
-    final baseColor =
-        brightness == Brightness.light ? AppTheme.lightBg : AppTheme.darkBg;
+    // 页面底色取自 M3 中性面阶梯（带色中性），保证与卡片面形成明确的一级层次。
+    final baseColor = AppTheme.pageOf(scheme);
 
     final imgPath = settings.backgroundImagePath;
     if (imgPath == null ||

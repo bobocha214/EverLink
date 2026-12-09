@@ -18,7 +18,6 @@ import 'package:everlink/ui/widgets/add_device_sheet.dart';
 import 'package:everlink/ui/widgets/responsive_grid.dart';
 import 'package:everlink/ui/widgets/responsive_sheet.dart';
 import 'package:everlink/utils/app_routes.dart';
-import 'package:everlink/utils/app_theme.dart';
 
 /// 首页：以卡片形式展示用户保存的所有设备，并汇总在线 / 离线 / 连接中数量。
 ///
@@ -275,16 +274,9 @@ class _HomePageState extends State<HomePage> {
         icon: const Icon(Icons.add),
         label: const Text('添加设备'),
       ),
-      floatingActionButtonLocation: const _FabAboveNav(),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       body: ListView(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          top: 16,
-          bottom: 16 + (SettingsService.instance.navFloating
-            ? AppTheme.floatingNavClearance
-            : 0),
-        ),
+        padding: const EdgeInsets.all(16),
         children: [
           _buildStatRow(mgr),
           const SizedBox(height: 12),
@@ -664,19 +656,5 @@ class _FilterChip extends StatelessWidget {
       selected: selected,
       onSelected: (_) => onSelected(),
     );
-  }
-}
-
-/// 自定义 FAB 定位：菜单栏悬浮时把 FAB 抬到底栏上方，避免被遮挡。
-class _FabAboveNav extends FloatingActionButtonLocation {
-  const _FabAboveNav();
-
-  @override
-  Offset getOffset(ScaffoldPrelayoutGeometry geometry) {
-    final base = FloatingActionButtonLocation.endFloat.getOffset(geometry);
-    final extra = SettingsService.instance.navFloating
-        ? AppTheme.floatingNavClearance
-        : 0.0;
-    return Offset(base.dx, base.dy - extra);
   }
 }

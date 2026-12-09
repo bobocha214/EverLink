@@ -71,6 +71,22 @@ class _ModbusPageState extends State<ModbusPage> {
   // —— 点位列表（读值结构化，供行内写入）——
   List<_ModbusPoint> _points = <_ModbusPoint>[];
 
+  /// 上一次成功解析出点位的「查询签名」（功能码|起始地址|数量|数据类型）。
+  ///
+  /// 轮询中偶尔会出现寄存器数量不足一个数据类型步长的情况（短帧 / 设备只回了
+  /// 部分寄存器）。此时解析结果为空，若直接覆盖 [_points]，界面会瞬间塌成
+  /// 「暂无数据」并在下一轮恢复，表现就是闪烁 / 内容消失。因此仅当查询条件
+  /// 真的变化（用户改了地址 / 数量 / 类型）时才允许清空，同一查询保留上次
+  /// 有效结果。
+  String? _pointsQuerySig;
+
+  /// 轮询重入保护：上一轮请求尚未返回时跳过本次定时触发，避免请求在
+  /// [_cm] 的串行队列里堆积导致延迟累积、超时与短响应。
+  bool _pollInFlight = false;
+
+  /// 参数（地址 / 数量 / 类型 / 从站 / 字节序）改动后的「按新参数重查」防抖。
+  Timer? _requeryTimer;
+
   // —— 点位序列缓存：仅用于跳转「点位监控页」时带上已有历史曲线 ——
   // 本页不再内嵌图表，因此累积数据时不触发重绘。
   final Map<String, List<DataPoint>> _series = <String, List<DataPoint>>{};
@@ -111,6 +127,7 @@ class _ModbusPageState extends State<ModbusPage> {
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _requeryTimer?.cancel();
     _dpSub?.cancel();
     _cmSub?.cancel();
     // 退出调试页时保留共享连接（由 ConnectionManager 持有，首页断开 / 删除设备
@@ -179,29 +196,33 @@ class _ModbusPageState extends State<ModbusPage> {
       await _connect();
       if (_cm?.modbusDebugClient == null) return;
     }
-    final slave = int.tryParse(_slaveCtl.text) ?? 1;
-    final addr = int.tryParse(_addrCtl.text) ?? 0;
+    // 请求参数在发起时快照一次：解析时必须用「发请求时的参数」，否则用户在
+    // 请求飞行途中改了地址 / 数量 / 类型，回来的数据会按新参数解析成错值，
+    // 或者被新参数的结果覆盖 —— 表现为「改了参数，点位没跟着变」。
+    final q = _queryNow();
+    final slave = q.slave;
+    final addr = q.addr;
     try {
-      if (_func.isRead) {
-        final count = int.tryParse(_countCtl.text) ?? 1;
-        final regs =
-            await _cm!.modbusDebugClient!.readRegisters(slave, _func.code, addr, count);
+      if (q.func.isRead) {
+        final count = q.count;
+        final regs = await _cm!.modbusDebugClient!
+            .readRegisters(q.slave, q.func.code, q.addr, q.count);
         _showRawFrames();
-        final out = _parseAndShow(regs, addr, slave);
+        final out = _parseAndShow(regs, q);
         if (!fromPoll) {
-          _hist(HistoryOp.read, true, '${_func.label} 地址 $addr × $count',
-              detail: '${_frameDetail('${_func.label}\n'
-                  '地址: $addr  数量: $count  类型: ${_dataType.label}')}'
+          _hist(HistoryOp.read, true, '${q.func.label} 地址 $addr × $count',
+              detail: '${_frameDetail('${q.func.label}\n'
+                  '地址: $addr  数量: $count  类型: ${q.type.label}')}'
                   '\n\n解析结果:\n${out.join('\n')}');
         }
-      } else if (_func == _ModbusFunc.writeSingle) {
+      } else if (q.func == _ModbusFunc.writeSingle) {
         final v = int.tryParse(_valueCtl.text) ?? 0;
         await _cm!.modbusDebugClient!.writeRegister(slave, addr, v);
         _showRawFrames();
         _addLog('[写] 0x06 addr=$addr value=$v');
         _hist(HistoryOp.write, true, '写单寄存器 地址 $addr = $v',
             detail: _frameDetail('写单寄存器 (0x06)\n地址: $addr  值: $v'));
-      } else if (_func == _ModbusFunc.writeMultiple) {
+      } else if (q.func == _ModbusFunc.writeMultiple) {
         final vals = _valuesCtl.text
             .split(',')
             .map((e) => int.tryParse(e.trim()))
@@ -213,14 +234,14 @@ class _ModbusPageState extends State<ModbusPage> {
         _hist(HistoryOp.write, true, '写多寄存器 地址 $addr × ${vals.length}',
             detail: _frameDetail('写多寄存器 (0x10)\n'
                 '起始地址: $addr  数量: ${vals.length}\n值: ${vals.join(', ')}'));
-      } else if (_func == _ModbusFunc.writeCoil) {
+      } else if (q.func == _ModbusFunc.writeCoil) {
         await _cm!.modbusDebugClient!.writeCoil(slave, addr, _coilOn);
         _showRawFrames();
         _addLog('[写] 0x05 addr=$addr on=$_coilOn');
         _hist(HistoryOp.write, true,
             '强制单线圈 地址 $addr = ${_coilOn ? 'ON' : 'OFF'}',
             detail: _frameDetail('强制单线圈 (0x05)\n地址: $addr  状态: $_coilOn'));
-      } else if (_func == _ModbusFunc.writeCoils) {
+      } else if (q.func == _ModbusFunc.writeCoils) {
         final states = _statesCtl.text
             .split(',')
             .map((e) => e.trim() == '1' || e.trim().toLowerCase() == 'true')
@@ -245,28 +266,65 @@ class _ModbusPageState extends State<ModbusPage> {
     }
   }
 
-  List<String> _parseAndShow(List<int> regs, int addr, int slave) {
-    final order = ModbusByteOrder(wordSwap: _wordSwap, byteSwap: _byteSwap);
+  List<String> _parseAndShow(List<int> regs, _Query q) {
+    final order = ModbusByteOrder(wordSwap: q.wordSwap, byteSwap: q.byteSwap);
     final out = <String>[];
     final pts = <_ModbusPoint>[];
-    final step = _dataType.registerCount;
+    final step = q.type.registerCount;
     for (var i = 0; i + step <= regs.length; i += step) {
-      final v = parseModbusValue(regs, _dataType,
-          start: i, order: order);
-      final tag = '${addr + i}';
-      out.add('[$tag] ${_dataType.label} = $v');
-      pts.add(_ModbusPoint(address: addr + i, value: v ?? 0, type: _dataType.label));
-      // 写入数据点总线，驱动单点位监控页可视化
+      final v = parseModbusValue(regs, q.type, start: i, order: order);
+      final tag = '${q.addr + i}';
+      out.add('[$tag] ${q.type.label} = $v');
+      pts.add(_ModbusPoint(
+          address: q.addr + i, value: v ?? 0, type: q.type.label));
+    }
+    _addLog('[读] ${regs.length} 寄存器 → ${out.length} 值');
+    // 参数在请求飞行途中被改动：本轮数据属于旧参数，不能覆盖当前点位列表，
+    // 否则会出现「已经改了地址 / 数量，点位还是旧内容」。
+    if (q.sig != _queryNow().sig) {
+      _addLog('[读] 参数已变更，丢弃本轮结果（${q.addr} × ${q.count}）');
+      return out;
+    }
+    // 只有确认属于当前参数的结果才写数据总线，避免监控页收到旧地址的点。
+    for (final p in pts) {
       DataPointBus.instance.emit(DataPoint(
         source: 'modbus',
-        tag: tag,
-        value: v ?? 0,
+        tag: '${p.address}',
+        value: p.value,
         time: DateTime.now(),
       ));
     }
-    _addLog('[读] ${regs.length} 寄存器 → ${out.length} 值');
-    _points = pts;
-    if (mounted) setState(() {});
+    // 查询签名只反映「本次请求的参数」，不含返回长度——同一查询的短帧不应
+    // 触发列表清空，否则轮询界面会闪成「暂无数据」。
+    final sig = q.sig;
+    if (pts.isNotEmpty) {
+      final expected = q.count ~/ step;
+      if (sig == _pointsQuerySig && pts.length < expected) {
+        // 短帧（设备只回了部分寄存器）：用上次同一查询的旧值补齐缺失地址，
+        // 否则列表行数会忽多忽少，观感就是闪烁 / 内容消失。
+        final merged = <int, _ModbusPoint>{
+          for (final p in pts) p.address: p,
+        };
+        for (final p in _points) {
+          merged.putIfAbsent(p.address, () => p);
+        }
+        _points = merged.values.toList()
+          ..sort((a, b) => a.address.compareTo(b.address));
+        _addLog('[读] 短帧：期望 $expected 个点位，实得 ${pts.length} 个，已用上次值补齐');
+      } else {
+        _points = pts;
+      }
+      _pointsQuerySig = sig;
+    } else if (sig != _pointsQuerySig) {
+      // 查询条件已变化（用户改了地址/数量/类型），旧点位不再有意义，清空。
+      _points = <_ModbusPoint>[];
+      _pointsQuerySig = sig;
+      _addLog('[读] ${q.type.label} 每个点位需 $step 个寄存器，'
+          '本次仅 ${regs.length} 个，无法解析');
+    } else {
+      // 同一查询的偶发短帧：保留上次有效值，等下一轮恢复，界面不闪。
+      _addLog('[读] 本轮解析为空（${regs.length}/$step），保留上次点位显示');
+    }
     return out;
   }
 
@@ -328,12 +386,54 @@ class _ModbusPageState extends State<ModbusPage> {
   static String _toHex(List<int>? b) =>
       b == null ? '(空)' : b.map((e) => e.toRadixString(16).padLeft(2, '0').toUpperCase()).join(' ');
 
+  /// 用当前控件值组一次查询快照。请求与解析必须共用同一份快照。
+  _Query _queryNow() => _Query(
+        func: _func,
+        slave: int.tryParse(_slaveCtl.text) ?? 1,
+        addr: int.tryParse(_addrCtl.text) ?? 0,
+        count: int.tryParse(_countCtl.text) ?? 1,
+        type: _dataType,
+        wordSwap: _wordSwap,
+        byteSwap: _byteSwap,
+      );
+
+  /// 起始地址 / 数量 / 数据类型等参数改动后调用。
+  ///
+  /// 旧点位对应的是上一组参数，继续挂着会让人以为「改了没刷新」，因此立即
+  /// 作废；已连接时再按新参数自动重查一次（防抖 300ms，避免逐字输入连打）。
+  /// 写类功能码不自动执行——那会真的往设备写数据。
+  void _onQueryParamsChanged() {
+    _requeryTimer?.cancel();
+    // 作废签名：新结果必须整体替换，不能和旧参数的点位做短帧合并。
+    _pointsQuerySig = null;
+    if (!_func.isRead) return;
+    if (_points.isNotEmpty) {
+      setState(() => _points = <_ModbusPoint>[]);
+    }
+    // 未连接时不自动发起请求，等用户点「执行」，避免输入过程中反复拨号。
+    if (!_connected) return;
+    _requeryTimer = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted || !_func.isRead || !_connected) return;
+      unawaited(_exec(fromPoll: true));
+    });
+  }
+
   void _startPoll() {
     final ms = int.tryParse(_pollIntervalCtl.text) ?? 1000;
-    if (ms < 100) return;
+    if (ms < 100) {
+      _addLog('[轮询] 间隔需 ≥ 100ms，已忽略');
+      if (mounted) setState(() {});
+      return;
+    }
+    _pollTimer?.cancel();
     _polling = true;
-    _pollTimer = Timer.periodic(
-        Duration(milliseconds: ms), (_) => _exec(fromPoll: true));
+    // 用「上一轮未结束则跳过」的方式节流：设备慢 / 间隔过小时不会把请求堆在
+    // 串行队列里，从而避免延迟累积、超时以及随之而来的空解析结果。
+    _pollTimer = Timer.periodic(Duration(milliseconds: ms), (_) {
+      if (_pollInFlight) return;
+      _pollInFlight = true;
+      _exec(fromPoll: true).whenComplete(() => _pollInFlight = false);
+    });
     if (mounted) setState(() {});
   }
 
@@ -341,6 +441,7 @@ class _ModbusPageState extends State<ModbusPage> {
     _pollTimer?.cancel();
     _pollTimer = null;
     _polling = false;
+    _pollInFlight = false;
     if (mounted) setState(() {});
   }
 
@@ -397,7 +498,10 @@ class _ModbusPageState extends State<ModbusPage> {
                       controller: _slaveCtl,
                       decoration: const InputDecoration(labelText: '从站'),
                       keyboardType: TextInputType.number,
-                      onChanged: (_) => _syncConfig(),
+                      onChanged: (_) {
+                        _syncConfig();
+                        _onQueryParamsChanged();
+                      },
                     ),
                   ),
                 ],
@@ -440,7 +544,10 @@ class _ModbusPageState extends State<ModbusPage> {
                 items: _ModbusFunc.values
                     .map((f) => DropdownMenuItem(value: f, child: Text(f.label)))
                     .toList(),
-                onChanged: (v) => setState(() => _func = v!),
+                onChanged: (v) {
+                  setState(() => _func = v!);
+                  _onQueryParamsChanged();
+                },
                 decoration: const InputDecoration(labelText: '功能码'),
               ),
               const SizedBox(height: 8),
@@ -451,6 +558,7 @@ class _ModbusPageState extends State<ModbusPage> {
                       controller: _addrCtl,
                       decoration: const InputDecoration(labelText: '起始地址'),
                       keyboardType: TextInputType.number,
+                      onChanged: (_) => _onQueryParamsChanged(),
                     ),
                   ),
                   if (_func.isRead) ...[
@@ -460,6 +568,7 @@ class _ModbusPageState extends State<ModbusPage> {
                         controller: _countCtl,
                         decoration: const InputDecoration(labelText: '数量'),
                         keyboardType: TextInputType.number,
+                        onChanged: (_) => _onQueryParamsChanged(),
                       ),
                     ),
                   ],
@@ -477,7 +586,10 @@ class _ModbusPageState extends State<ModbusPage> {
                             .map((t) =>
                                 DropdownMenuItem(value: t, child: Text(t.label)))
                             .toList(),
-                        onChanged: (v) => setState(() => _dataType = v!),
+                        onChanged: (v) {
+                          setState(() => _dataType = v!);
+                          _onQueryParamsChanged();
+                        },
                         decoration:
                             const InputDecoration(labelText: '数据类型'),
                       ),
@@ -492,7 +604,10 @@ class _ModbusPageState extends State<ModbusPage> {
                         contentPadding: EdgeInsets.zero,
                         title: const Text('字交换', style: TextStyle(fontSize: 13)),
                         value: _wordSwap,
-                        onChanged: (v) => setState(() => _wordSwap = v),
+                        onChanged: (v) {
+                          setState(() => _wordSwap = v);
+                          _onQueryParamsChanged();
+                        },
                       ),
                     ),
                     Expanded(
@@ -500,7 +615,10 @@ class _ModbusPageState extends State<ModbusPage> {
                         contentPadding: EdgeInsets.zero,
                         title: const Text('字节交换', style: TextStyle(fontSize: 13)),
                         value: _byteSwap,
-                        onChanged: (v) => setState(() => _byteSwap = v),
+                        onChanged: (v) {
+                          setState(() => _byteSwap = v);
+                          _onQueryParamsChanged();
+                        },
                       ),
                     ),
                   ],
@@ -599,6 +717,9 @@ class _ModbusPageState extends State<ModbusPage> {
       );
 
   Widget _buildPointRow(_ModbusPoint p) => InkWell(
+        // 以地址为稳定 key：轮询逐轮替换列表内容时按地址复用已有元素，
+        // 避免整行被销毁重建造成闪烁。
+        key: ValueKey<int>(p.address),
         onTap: () => _openMonitor(p),
         borderRadius: BorderRadius.circular(6),
         child: Padding(
@@ -621,9 +742,15 @@ class _ModbusPageState extends State<ModbusPage> {
                   ],
                 ),
               ),
-              Text('${p.value}',
-                  style:
-                      const TextStyle(fontFamily: 'monospace', fontSize: 16)),
+              // 预留最小宽度并右对齐：数值位数变化时不再推挤后面的按钮，
+              // 消除逐轮刷新时的横向跳动。
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 64),
+                child: Text('${p.value}',
+                    textAlign: TextAlign.right,
+                    style:
+                        const TextStyle(fontFamily: 'monospace', fontSize: 16)),
+              ),
               IconButton(
                 icon: const Icon(Icons.edit, size: 20),
                 tooltip: '写入此点位',
@@ -812,4 +939,31 @@ class _ModbusPoint {
 
   _ModbusPoint(
       {required this.address, required this.value, required this.type});
+}
+
+/// 一次读查询的不可变快照（功能码 / 从站 / 地址 / 数量 / 类型 / 字节序）。
+///
+/// 用快照而不是直接读控件的作用：请求飞行途中用户可能改了参数，回来的一帧
+/// 必须按「发请求时的参数」解析；同时也用它判断结果是否已过期。
+class _Query {
+  const _Query({
+    required this.func,
+    required this.slave,
+    required this.addr,
+    required this.count,
+    required this.type,
+    required this.wordSwap,
+    required this.byteSwap,
+  });
+
+  final _ModbusFunc func;
+  final int slave;
+  final int addr;
+  final int count;
+  final ModbusDataType type;
+  final bool wordSwap;
+  final bool byteSwap;
+
+  String get sig => '${func.code}|$slave|$addr|$count|${type.name}|'
+      '$wordSwap|$byteSwap';
 }
